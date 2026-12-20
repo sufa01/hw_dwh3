@@ -1,0 +1,149 @@
+dim_customer:
+  source: crm.app.customer
+  key:
+  - customer_bk
+  columns:
+    customer_bk: text
+    birth_year: int
+    sex: text
+    city: text
+    region: text
+    loyalty_level: text
+    marketing_opt_in: boolean
+    registered_at: timestamptz
+dim_sku:
+  source: catalog.app.sku
+  key:
+  - sku
+  columns:
+    sku: text
+    sku_name: text
+    inn_name: text
+    manufacturer_name: text
+    drug_form: text
+    category: text
+    is_rx: boolean
+    is_vital: boolean
+    pack_qty: numeric
+    is_active: boolean
+dim_pharmacy:
+  source: pos.app.pharmacy
+  key:
+  - pharmacy_bk
+  columns:
+    pharmacy_bk: text
+    pharmacy_name: text
+    region: text
+    city: text
+    address: text
+    opened_at: date
+    closed_at: date
+    is_active: boolean
+dim_batch:
+  source: wms.app.batch
+  key:
+  - batch_bk
+  columns:
+    batch_bk: text
+    sku: text
+    series_no: text
+    manufactured_date: date
+    expiry_date: date
+    received_at: timestamptz
+dim_supplier:
+  source: wms.app.supplier
+  key:
+  - supplier_bk
+  columns:
+    supplier_bk: text
+    supplier_name: text
+    country: text
+    is_active: boolean
+dim_distribution_center:
+  source: wms.app.distribution_center
+  key:
+  - dc_bk
+  columns:
+    dc_bk: text
+    dc_name: text
+    region: text
+    city: text
+    is_active: boolean
+fact_purchase_line:
+  source: wms.app.purchase_line
+  key:
+  - purchase_bk
+  - line_no
+  columns:
+    purchase_bk: text
+    line_no: int
+    supplier_bk: text
+    dc_bk: text
+    sku: text
+    batch_bk: text
+    ordered_at: timestamptz
+    received_at: timestamptz
+    quantity: numeric
+    unit_cost: numeric
+    line_cost: numeric
+    currency: text
+fact_movement:
+  source: wms.app.movement
+  key:
+  - movement_bk
+  columns:
+    movement_bk: text
+    batch_bk: text
+    sku: text
+    movement_type: text
+    src_type: text
+    src_bk: text
+    dst_type: text
+    dst_bk: text
+    qty: numeric
+    dispatched_at: timestamptz
+    moved_at: timestamptz
+dim_price_history:
+  source: catalog.app.price
+  key:
+  - sku
+  - price_scope
+  - scope_bk
+  - valid_from
+  columns:
+    sku: text
+    price_scope: text
+    scope_bk: text
+    price: numeric
+    currency: text
+    valid_from: timestamptz
+    valid_to: timestamptz
+    is_current: boolean
+fact_sale_line:
+  source: pos.app.receipt_line
+  key:
+  - receipt_bk
+  - line_no
+  columns:
+    receipt_bk: text
+    line_no: int
+    sku: text
+    batch_bk: text
+    quantity: numeric
+    unit_price: numeric
+    line_discount: numeric
+    line_amount: numeric
+    is_rx_snapshot: boolean
+    sku_name_snapshot: text
+fact_receipt:
+  source: pos.app.receipt
+  key:
+  - receipt_bk
+  columns:
+    receipt_bk: text
+    pharmacy_bk: text
+    customer_bk: text
+    receipt_dt: timestamptz
+    doc_type: text
+    parent_receipt_bk: text
+    currency: text

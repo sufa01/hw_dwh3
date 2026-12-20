@@ -1,0 +1,87 @@
+x-air: &air
+  image: apache/airflow:2.11.2
+  networks: [hw]
+  environment:
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://air:air@air-db/air
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+    AIRFLOW__CORE__DEFAULT_TIMEZONE: Europe/Moscow
+    AIRFLOW__WEBSERVER__SECRET_KEY: hw03-local-only
+    AIRFLOW__SCHEDULER__SCHEDULER_HEARTBEAT_SEC: "2"
+    GP_DSN: postgresql://gpadmin:gp_local_password@greenplum:5432/demo
+  volumes:
+    - ./hw03/dags:/opt/airflow/dags:ro
+    - ./hw03/sql:/opt/airflow/sql:ro
+    - airlogs:/opt/airflow/logs
+
+services:
+  air-db:
+    image: postgres:15.10
+    networks: [hw]
+    environment:
+      POSTGRES_USER: air
+      POSTGRES_PASSWORD: air
+      POSTGRES_DB: air
+    volumes:
+      - airdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U air"]
+      interval: 3s
+      retries: 40
+
+  air-init:
+    <<: *air
+    depends_on:
+      air-db:
+        condition: service_healthy
+      greenplum:
+        condition: service_healthy
+    command:
+      - bash
+      - -ec
+      - |
+        airflow db migrate
+        if ! airflow users list -o json | grep -q '"admin"'; then
+          airflow users create -u admin -p hw03local -f Demo -l User -r Admin -e demo@example.org
+        fi
+        python -c "import os,psycopg2; c=psycopg2.connect(os.environ['GP_DSN']); c.cursor().execute(open('/opt/airflow/sql/init.sql').read()); c.commit()"
+
+  airflow-scheduler:
+    <<: *air
+    depends_on:
+      air-init:
+        condition: service_completed_successfully
+    command: scheduler
+
+  airflow-web:
+    <<: *air
+    depends_on:
+      air-init:
+        condition: service_completed_successfully
+    command: webserver
+    ports:
+      - "127.0.0.1:8088:8080"
+
+  grafana:
+    image: grafana/grafana:11.5.2
+    networks: [hw]
+    depends_on:
+      air-init:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: hw03local
+    volumes:
+      - ./hw03/provisioning:/etc/grafana/provisioning:ro
+      - ./hw03/boards:/var/lib/hw03:ro
+
+  hw02-dds-init:
+    depends_on:
+      air-init:
+        condition: service_completed_successfully
+
+volumes:
+  airdata:
+  airlogs:

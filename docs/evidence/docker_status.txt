@@ -1,0 +1,11 @@
+NAME                                IMAGE                             COMMAND                  SERVICE                   CREATED             STATUS                       PORTS
+hw01-pgbouncer                      edoburu/pgbouncer:v1.23.1-p3      "/entrypoint.sh /usr…"   pgbouncer                 About an hour ago   Up About an hour             0.0.0.0:6432->5432/tcp, [::]:6432->5432/tcp
+hw01-pharmacy-greenplum-1           woblerr/greenplum:7.1.0           "/entrypoint.sh /sta…"   greenplum                 31 minutes ago      Up 31 minutes (healthy)      0.0.0.0:5544->5432/tcp, [::]:5544->5432/tcp
+hw01-pharmacy-hw02-dds-init-1       hw01-pharmacy-hw02-dds-init       "python -u bootstrap…"   hw02-dds-init             13 minutes ago      Exited (0) 13 minutes ago
+hw01-pharmacy-hw02-raw-consumer-1   hw01-pharmacy-hw02-raw-consumer   "python -u raw_consu…"   hw02-raw-consumer         24 minutes ago      Up 24 minutes
+hw01-postgres                       postgres:16                       "docker-entrypoint.s…"   postgres                  About an hour ago   Up About an hour (healthy)   0.0.0.0:5432->5432/tcp, [::]:5432->5432/tcp
+hw01-replica                        postgres:16                       "docker-entrypoint.s…"   replica                   About an hour ago   Up About an hour (healthy)   0.0.0.0:5434->5432/tcp, [::]:5434->5432/tcp
+hw02-connector-register             python:3.11-slim                  "python -u /app/regi…"   hw02-connector-register   About an hour ago   Exited (0) 30 minutes ago
+hw02-kafka                          apache/kafka:3.8.1                "/__cacert_entrypoin…"   kafka                     About an hour ago   Up About an hour (healthy)   0.0.0.0:9092->9092/tcp, [::]:9092->9092/tcp
+hw02-kafka-connect                  quay.io/debezium/connect:2.7      "/docker-entrypoint.…"   kafka-connect             About an hour ago   Up About an hour (healthy)   0.0.0.0:8083->8083/tcp, [::]:8083->8083/tcp
+hw02-seed                           python:3.11-slim                  "bash -lc 'pip insta…"   hw02-seed                 About an hour ago   Exited (0) 30 minutes ago

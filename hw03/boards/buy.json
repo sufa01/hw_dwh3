@@ -1,0 +1,395 @@
+{
+  "uid": "hw03-buy",
+  "title": "108 · Закупки",
+  "timezone": "Europe/Moscow",
+  "schemaVersion": 40,
+  "version": 1,
+  "time": {
+    "from": "now-1y/d",
+    "to": "now/d"
+  },
+  "timepicker": {
+    "hidden": false
+  },
+  "templating": {
+    "list": [
+      {
+        "type": "query",
+        "name": "currency",
+        "label": "Валюта",
+        "datasource": {
+          "type": "postgres",
+          "uid": "gp03"
+        },
+        "query": "SELECT DISTINCT coalesce(currency,'∅') FROM datamart.purchase_daily ORDER BY 1",
+        "definition": "SELECT DISTINCT coalesce(currency,'∅') FROM datamart.purchase_daily ORDER BY 1",
+        "refresh": 1,
+        "multi": false,
+        "includeAll": false,
+        "skipUrlSync": true,
+        "current": {
+          "value": "RUB",
+          "text": "RUB",
+          "selected": true
+        }
+      },
+      {
+        "type": "query",
+        "name": "dc_bk",
+        "label": "РЦ",
+        "datasource": {
+          "type": "postgres",
+          "uid": "gp03"
+        },
+        "query": "SELECT DISTINCT coalesce(dc_bk,'∅') FROM datamart.purchase_daily ORDER BY 1",
+        "definition": "SELECT DISTINCT coalesce(dc_bk,'∅') FROM datamart.purchase_daily ORDER BY 1",
+        "refresh": 1,
+        "multi": true,
+        "includeAll": true,
+        "skipUrlSync": false,
+        "current": {
+          "value": [
+            "$__all"
+          ],
+          "text": [
+            "All"
+          ],
+          "selected": true
+        }
+      },
+      {
+        "type": "query",
+        "name": "supplier_bk",
+        "label": "Поставщик",
+        "datasource": {
+          "type": "postgres",
+          "uid": "gp03"
+        },
+        "query": "SELECT DISTINCT coalesce(supplier_bk,'∅') FROM datamart.purchase_daily ORDER BY 1",
+        "definition": "SELECT DISTINCT coalesce(supplier_bk,'∅') FROM datamart.purchase_daily ORDER BY 1",
+        "refresh": 1,
+        "multi": true,
+        "includeAll": true,
+        "skipUrlSync": false,
+        "current": {
+          "value": [
+            "$__all"
+          ],
+          "text": [
+            "All"
+          ],
+          "selected": true
+        }
+      },
+      {
+        "type": "query",
+        "name": "category",
+        "label": "Категория",
+        "datasource": {
+          "type": "postgres",
+          "uid": "gp03"
+        },
+        "query": "SELECT DISTINCT coalesce(category,'∅') FROM datamart.purchase_daily ORDER BY 1",
+        "definition": "SELECT DISTINCT coalesce(category,'∅') FROM datamart.purchase_daily ORDER BY 1",
+        "refresh": 1,
+        "multi": true,
+        "includeAll": true,
+        "skipUrlSync": false,
+        "current": {
+          "value": [
+            "$__all"
+          ],
+          "text": [
+            "All"
+          ],
+          "selected": true
+        }
+      },
+      {
+        "type": "query",
+        "name": "sku",
+        "label": "SKU",
+        "datasource": {
+          "type": "postgres",
+          "uid": "gp03"
+        },
+        "query": "SELECT DISTINCT coalesce(sku,'∅') FROM datamart.purchase_daily ORDER BY 1",
+        "definition": "SELECT DISTINCT coalesce(sku,'∅') FROM datamart.purchase_daily ORDER BY 1",
+        "refresh": 1,
+        "multi": true,
+        "includeAll": true,
+        "skipUrlSync": false,
+        "current": {
+          "value": [
+            "$__all"
+          ],
+          "text": [
+            "All"
+          ],
+          "selected": true
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Последнее обновление",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "gp03"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT business_date::text AS \"Бизнес-дата\" FROM datamart.refresh_log WHERE status='success' AND dag_id='dm_purchase_full' ORDER BY finished_at DESC LIMIT 1",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "gp03"
+          }
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Итоги · $currency",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "gp03"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 18,
+        "h": 4
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT sum(purchase_amount) \"Стоимость\",sum(purchase_qty) \"Упаковки\",sum(purchase_amount)/nullif(sum(purchase_qty),0) \"Цена за уп.\"  FROM datamart.purchase_daily WHERE purchase_date >= (to_timestamp(${__from}/1000.0) AT TIME ZONE 'Europe/Moscow')::date AND purchase_date < (to_timestamp(${__to}/1000.0) AT TIME ZONE 'Europe/Moscow')::date + 1 AND currency = ${currency:sqlstring} AND (coalesce(dc_bk,'∅') = ANY(ARRAY[${dc_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${dc_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${dc_bk:sqlstring}]::text[])) AND (coalesce(supplier_bk,'∅') = ANY(ARRAY[${supplier_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${supplier_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${supplier_bk:sqlstring}]::text[])) AND (coalesce(category,'∅') = ANY(ARRAY[${category:sqlstring}]::text[]) OR cardinality(ARRAY[${category:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${category:sqlstring}]::text[])) AND (coalesce(sku,'∅') = ANY(ARRAY[${sku:sqlstring}]::text[]) OR cardinality(ARRAY[${sku:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${sku:sqlstring}]::text[])) HAVING count(*)>0",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "gp03"
+          }
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "Расходы по месяцам · $currency",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "gp03"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT greatest(date_trunc('month',purchase_date::timestamp) AT TIME ZONE 'Europe/Moscow',to_timestamp(${__from}/1000.0)) AS \"time\",sum(purchase_amount) \"Стоимость\"  FROM datamart.purchase_daily WHERE purchase_date >= (to_timestamp(${__from}/1000.0) AT TIME ZONE 'Europe/Moscow')::date AND purchase_date < (to_timestamp(${__to}/1000.0) AT TIME ZONE 'Europe/Moscow')::date + 1 AND currency = ${currency:sqlstring} AND (coalesce(dc_bk,'∅') = ANY(ARRAY[${dc_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${dc_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${dc_bk:sqlstring}]::text[])) AND (coalesce(supplier_bk,'∅') = ANY(ARRAY[${supplier_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${supplier_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${supplier_bk:sqlstring}]::text[])) AND (coalesce(category,'∅') = ANY(ARRAY[${category:sqlstring}]::text[]) OR cardinality(ARRAY[${category:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${category:sqlstring}]::text[])) AND (coalesce(sku,'∅') = ANY(ARRAY[${sku:sqlstring}]::text[]) OR cardinality(ARRAY[${sku:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${sku:sqlstring}]::text[])) GROUP BY 1 ORDER BY 1",
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "gp03"
+          }
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "Топ-5 товаров · $currency",
+      "type": "barchart",
+      "datasource": {
+        "type": "postgres",
+        "uid": "gp03"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT sku||' · '||sku_name \"Товар\",sum(purchase_amount) \"Стоимость\"  FROM datamart.purchase_daily WHERE purchase_date >= (to_timestamp(${__from}/1000.0) AT TIME ZONE 'Europe/Moscow')::date AND purchase_date < (to_timestamp(${__to}/1000.0) AT TIME ZONE 'Europe/Moscow')::date + 1 AND currency = ${currency:sqlstring} AND (coalesce(dc_bk,'∅') = ANY(ARRAY[${dc_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${dc_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${dc_bk:sqlstring}]::text[])) AND (coalesce(supplier_bk,'∅') = ANY(ARRAY[${supplier_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${supplier_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${supplier_bk:sqlstring}]::text[])) AND (coalesce(category,'∅') = ANY(ARRAY[${category:sqlstring}]::text[]) OR cardinality(ARRAY[${category:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${category:sqlstring}]::text[])) AND (coalesce(sku,'∅') = ANY(ARRAY[${sku:sqlstring}]::text[]) OR cardinality(ARRAY[${sku:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${sku:sqlstring}]::text[])) GROUP BY sku,sku_name ORDER BY 2 DESC,sku LIMIT 5",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "gp03"
+          }
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "stacking": "none",
+        "showValue": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Структура закупок, % · $currency",
+      "type": "barchart",
+      "datasource": {
+        "type": "postgres",
+        "uid": "gp03"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT coalesce(category,'∅') \"Категория\",100.0*sum(purchase_amount)/nullif(sum(sum(purchase_amount)) over(),0) \"Доля, %\"  FROM datamart.purchase_daily WHERE purchase_date >= (to_timestamp(${__from}/1000.0) AT TIME ZONE 'Europe/Moscow')::date AND purchase_date < (to_timestamp(${__to}/1000.0) AT TIME ZONE 'Europe/Moscow')::date + 1 AND currency = ${currency:sqlstring} AND (coalesce(dc_bk,'∅') = ANY(ARRAY[${dc_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${dc_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${dc_bk:sqlstring}]::text[])) AND (coalesce(supplier_bk,'∅') = ANY(ARRAY[${supplier_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${supplier_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${supplier_bk:sqlstring}]::text[])) AND (coalesce(category,'∅') = ANY(ARRAY[${category:sqlstring}]::text[]) OR cardinality(ARRAY[${category:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${category:sqlstring}]::text[])) AND (coalesce(sku,'∅') = ANY(ARRAY[${sku:sqlstring}]::text[]) OR cardinality(ARRAY[${sku:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${sku:sqlstring}]::text[])) GROUP BY category ORDER BY 1",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "gp03"
+          }
+        }
+      ],
+      "options": {
+        "orientation": "vertical",
+        "stacking": "none",
+        "showValue": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Топ-5 поставщиков · $currency",
+      "type": "barchart",
+      "datasource": {
+        "type": "postgres",
+        "uid": "gp03"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT supplier_bk||' · '||supplier_name \"Поставщик\",sum(purchase_amount) \"Стоимость\"  FROM datamart.purchase_daily WHERE purchase_date >= (to_timestamp(${__from}/1000.0) AT TIME ZONE 'Europe/Moscow')::date AND purchase_date < (to_timestamp(${__to}/1000.0) AT TIME ZONE 'Europe/Moscow')::date + 1 AND currency = ${currency:sqlstring} AND (coalesce(dc_bk,'∅') = ANY(ARRAY[${dc_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${dc_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${dc_bk:sqlstring}]::text[])) AND (coalesce(supplier_bk,'∅') = ANY(ARRAY[${supplier_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${supplier_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${supplier_bk:sqlstring}]::text[])) AND (coalesce(category,'∅') = ANY(ARRAY[${category:sqlstring}]::text[]) OR cardinality(ARRAY[${category:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${category:sqlstring}]::text[])) AND (coalesce(sku,'∅') = ANY(ARRAY[${sku:sqlstring}]::text[]) OR cardinality(ARRAY[${sku:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${sku:sqlstring}]::text[])) GROUP BY supplier_bk,supplier_name ORDER BY 2 DESC,supplier_bk LIMIT 5",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "gp03"
+          }
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "stacking": "none",
+        "showValue": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "title": "Детализация · $currency",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "gp03"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT sku \"SKU\",supplier_bk \"Код\",supplier_name \"Поставщик\",sum(purchase_qty) \"Упаковки\",sum(purchase_amount) \"Стоимость\",sum(purchase_amount)/nullif(sum(purchase_qty),0) \"Цена за уп.\"  FROM datamart.purchase_daily WHERE purchase_date >= (to_timestamp(${__from}/1000.0) AT TIME ZONE 'Europe/Moscow')::date AND purchase_date < (to_timestamp(${__to}/1000.0) AT TIME ZONE 'Europe/Moscow')::date + 1 AND currency = ${currency:sqlstring} AND (coalesce(dc_bk,'∅') = ANY(ARRAY[${dc_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${dc_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${dc_bk:sqlstring}]::text[])) AND (coalesce(supplier_bk,'∅') = ANY(ARRAY[${supplier_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${supplier_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${supplier_bk:sqlstring}]::text[])) AND (coalesce(category,'∅') = ANY(ARRAY[${category:sqlstring}]::text[]) OR cardinality(ARRAY[${category:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${category:sqlstring}]::text[])) AND (coalesce(sku,'∅') = ANY(ARRAY[${sku:sqlstring}]::text[]) OR cardinality(ARRAY[${sku:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${sku:sqlstring}]::text[])) GROUP BY sku,supplier_bk,supplier_name ORDER BY 5 DESC,sku,supplier_bk",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "gp03"
+          }
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": []
+      }
+    }
+  ],
+  "refresh": "",
+  "editable": false
+}

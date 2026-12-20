@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""HW03 fixture adapter: writes deterministic cases into the physical HW02 DDS."""
+import json
+import os
+import sys
+import time
+from datetime import datetime
+from decimal import Decimal
+from pathlib import Path
+
+import psycopg2
+from psycopg2.extras import execute_values
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "self_checker"))
+from hw03_fixture import seed_rows, expected_case
+
+def conn():
+    dsn = os.environ.get("HW03_DWH_DSN") or os.environ.get("HW02_DWH_DSN")
+    if not dsn:
+        raise RuntimeError("Set HW03_DWH_DSN, e.g. postgresql://gpadmin:...@localhost:5544/demo")
+    return psycopg2.connect(dsn, options="-c timezone=Europe/Moscow")
+
+def readiness(cur, batch_id, business_date, datasets):
+    queries = {
+      "purchases": """SELECT (ordered_at AT TIME ZONE 'Europe/Moscow')::date d,count(*)::bigint n
+        FROM dwh_detailed.fact_purchase_line GROUP BY 1""",
+      "deliveries": """SELECT (moved_at AT TIME ZONE 'Europe/Moscow')::date d,count(*)::bigint n
+        FROM dwh_detailed.fact_movement WHERE movement_type='transfer' AND lower(src_type)='dc'
+        AND lower(dst_type)='pharmacy' GROUP BY 1""",
+      "sales": """SELECT (r.receipt_dt AT TIME ZONE 'Europe/Moscow')::date d,count(*)::bigint n
+        FROM dwh_detailed.fact_sale_line l JOIN dwh_detailed.fact_receipt r USING(receipt_bk)
+        WHERE r.doc_type IN ('sale','refund') GROUP BY 1"""
+    }
+    for dataset in datasets:
+        cur.execute(queries[dataset])
+        counts = {r[0]: r[1] for r in cur.fetchall()}
+        cur.execute("SELECT business_date FROM datamart.dds_readiness WHERE dataset=%s", (dataset,))
+        days = {r[0] for r in cur.fetchall()} | set(counts) | {business_date}
+        if counts:
+            lo, hi = min(counts), max(counts)
+            from datetime import timedelta
+            day = lo
+            while day <= hi:
+                days.add(day)
+                day += timedelta(days=1)
+        for day in days:
+            n = counts.get(day, 0)
+            cur.execute("DELETE FROM datamart.dds_readiness WHERE dataset=%s AND business_date=%s",
+                        (dataset, day))
+            cur.execute("""INSERT INTO datamart.dds_readiness
+              (dataset,business_date,status,row_count,loader_batch)
+              VALUES (%s,%s,'loading',%s,%s)""", (dataset, day, n, batch_id))
+            cur.execute("""UPDATE datamart.dds_readiness SET status='ready'
+              WHERE dataset=%s AND business_date=%s AND loader_batch=%s""",
+              (dataset, day, batch_id))
+
+def create_batch(cur, batch_id):
+    cur.execute("SELECT 1 FROM dwh_detailed.load_batches WHERE batch_id=%s",(batch_id,))
+    if cur.fetchone():
+        cur.execute("UPDATE dwh_detailed.load_batches SET status='success',loaded_at=clock_timestamp() WHERE batch_id=%s",(batch_id,))
+    else:
+        cur.execute("""INSERT INTO dwh_detailed.load_batches
+          (batch_id,offsets_json,status,event_count,elapsed_seconds)
+          VALUES (%s,'{}','success',0,0)""", (batch_id,))
+
+def upsert_seed(cur, prefix, data):
+    # Replace only this fixture namespace; all unrelated DDS records remain untouched.
+    for table, key in [
+      ("fact_sale_line","receipt_bk"),("fact_receipt","receipt_bk"),
+      ("fact_movement","movement_bk"),("fact_purchase_line","purchase_bk")
+    ]:
+        cur.execute(f"DELETE FROM dwh_detailed.{table} WHERE {key} LIKE %s", (prefix+"-%",))
+
+    for row in data["v_sku"]:
+        cur.execute("""DELETE FROM dwh_detailed.dim_sku WHERE sku=%s""",(row["sku"],))
+        cur.execute("""INSERT INTO dwh_detailed.dim_sku
+          (sku,sku_name,category,is_rx,is_active) VALUES (%s,%s,%s,false,true)""",
+          (row["sku"],row["sku_name"],row["category"]))
+    for row in data["v_supplier"]:
+        cur.execute("DELETE FROM dwh_detailed.dim_supplier WHERE supplier_bk=%s",(row["supplier_bk"],))
+        cur.execute("INSERT INTO dwh_detailed.dim_supplier(supplier_bk,supplier_name,is_active) VALUES (%s,%s,true)",
+                    (row["supplier_bk"],row["supplier_name"]))
+    for row in data["v_distribution_center"]:
+        cur.execute("DELETE FROM dwh_detailed.dim_distribution_center WHERE dc_bk=%s",(row["dc_bk"],))
+        cur.execute("""INSERT INTO dwh_detailed.dim_distribution_center(dc_bk,dc_name,is_active)
+          VALUES (%s,%s,true)""",(row["dc_bk"],row["dc_name"]))
+    for row in data["v_pharmacy"]:
+        cur.execute("DELETE FROM dwh_detailed.dim_pharmacy WHERE pharmacy_bk=%s",(row["pharmacy_bk"],))
+        cur.execute("""INSERT INTO dwh_detailed.dim_pharmacy
+          (pharmacy_bk,pharmacy_name,region,city,is_active) VALUES (%s,%s,%s,%s,true)""",
+          (row["pharmacy_bk"],row["pharmacy_name"],row["region"],row["city"]))
+
+    for row in data["v_purchase_line"]:
+        qty=Decimal(str(row["quantity"])); cost=Decimal(str(row["line_cost"]))
+        cur.execute("""INSERT INTO dwh_detailed.fact_purchase_line
+          (purchase_bk,line_no,supplier_bk,dc_bk,sku,ordered_at,quantity,unit_cost,line_cost,currency)
+          VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+          (row["purchase_bk"],row["line_no"],row["supplier_bk"],row["dc_bk"],row["sku"],
+           row["ordered_at"],qty,cost/qty,cost,row["currency"]))
+    for row in data["v_movement"]:
+        cur.execute("""INSERT INTO dwh_detailed.fact_movement
+          (movement_bk,movement_type,src_type,src_bk,dst_type,dst_bk,qty,dispatched_at,moved_at)
+          VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+          (row["movement_bk"],row["movement_type"],row["src_type"],row["src_bk"],
+           row["dst_type"],row["dst_bk"],row["qty"],row["dispatched_at"],row["moved_at"]))
+
+    receipts={}
+    for row in data["v_sale_line"]:
+        receipts[row["receipt_bk"]] = row
+    for receipt_bk, row in receipts.items():
+        cur.execute("""INSERT INTO dwh_detailed.fact_receipt
+          (receipt_bk,pharmacy_bk,receipt_dt,doc_type,currency)
+          VALUES (%s,%s,%s,%s,%s)""",
+          (receipt_bk,row["pharmacy_bk"],row["receipt_dt"],row["doc_type"],row["currency"]))
+    for row in data["v_sale_line"]:
+        amount=Decimal(str(row["line_amount"]))
+        cur.execute("""INSERT INTO dwh_detailed.fact_sale_line
+          (receipt_bk,line_no,sku,quantity,unit_price,line_discount,line_amount,is_rx_snapshot,sku_name_snapshot)
+          VALUES (%s,%s,%s,%s,%s,0,%s,%s,%s)""",
+          (row["receipt_bk"],row["line_no"],prefix+"-SKU",row["quantity"],amount,
+           amount,row["is_rx_snapshot"],"Тестовый товар"))
+
+def update_single(cur, prefix, command, mart):
+    if mart == "purchases":
+        value = Decimal("101") if command=="dq_bad" else Decimal("100")
+        cur.execute("UPDATE dwh_detailed.fact_purchase_line SET line_cost=%s WHERE purchase_bk=%s AND line_no=1",
+                    (value,prefix+"-PO0"))
+    elif mart == "deliveries":
+        if command=="dq_bad":
+            cur.execute("""UPDATE dwh_detailed.fact_movement SET dispatched_at=moved_at+interval '1 hour'
+              WHERE movement_bk=%s""",(prefix+"-MV0",))
+        else:
+            cur.execute("""UPDATE dwh_detailed.fact_movement SET dispatched_at=moved_at-interval '48 hours'
+              WHERE movement_bk=%s""",(prefix+"-MV0",))
+    elif mart == "sales":
+        value=Decimal("-1") if command=="dq_bad" else Decimal("100")
+        cur.execute("UPDATE dwh_detailed.fact_sale_line SET line_amount=%s WHERE receipt_bk=%s AND line_no=1",
+                    (value,prefix+"-RC0"))
+    else:
+        raise ValueError("mart must be purchases, deliveries or sales")
+
+def main():
+    if len(sys.argv) != 2:
+        raise SystemExit("usage: scripts/hw03_fixture seed|correct|move|delete|hold|release|dq_bad|dq_fix")
+    command=sys.argv[1]
+    payload=json.load(sys.stdin)
+    case_id=payload["case_id"]; business_date=datetime.fromisoformat(payload["business_date"]).date()
+    mart=payload.get("mart")
+    prefix=case_id
+    batch_id="fixture_"+case_id+"_"+command
+    with conn() as c:
+      with c.cursor() as q:
+        create_batch(q,batch_id)
+        if command in ("seed","correct","move","delete"):
+            if command=="seed":
+                data=seed_rows(prefix,business_date)
+            else:
+                data=expected_case(prefix,business_date,command)
+            upsert_seed(q,prefix,data)
+            datasets=["purchases","deliveries","sales"]
+            readiness(q,batch_id,business_date,datasets)
+        elif command in ("dq_bad","dq_fix"):
+            if mart not in ("purchases","deliveries","sales"):
+                raise ValueError("dq_bad/dq_fix require mart")
+            update_single(q,prefix,command,mart)
+            readiness(q,batch_id,business_date,[mart])
+        elif command in ("hold","release"):
+            if mart not in ("purchases","deliveries","sales"):
+                raise ValueError("hold/release require mart")
+            readiness(q,batch_id,business_date,[mart])
+            q.execute("""UPDATE datamart.dds_readiness SET status=%s
+              WHERE dataset=%s AND business_date=%s""",
+              ("loading" if command=="hold" else "ready",mart,business_date))
+        else:
+            raise ValueError("unknown fixture command: "+command)
+    print(json.dumps({"case_id":case_id},separators=(",",":")))
+
+if __name__=="__main__":
+    main()

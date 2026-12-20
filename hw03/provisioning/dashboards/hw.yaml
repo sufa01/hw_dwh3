@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: HW03
+    folder: Аптека 108
+    type: file
+    options: {path: /var/lib/hw03}

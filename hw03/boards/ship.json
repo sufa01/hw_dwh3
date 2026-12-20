@@ -1,0 +1,338 @@
+{
+  "uid": "hw03-ship",
+  "title": "108 · Доставка",
+  "timezone": "Europe/Moscow",
+  "schemaVersion": 40,
+  "version": 1,
+  "time": {
+    "from": "now-1y/d",
+    "to": "now/d"
+  },
+  "timepicker": {
+    "hidden": false
+  },
+  "templating": {
+    "list": [
+      {
+        "type": "query",
+        "name": "dc_bk",
+        "label": "РЦ",
+        "datasource": {
+          "type": "postgres",
+          "uid": "gp03"
+        },
+        "query": "SELECT DISTINCT coalesce(dc_bk,'∅') FROM datamart.delivery_daily ORDER BY 1",
+        "definition": "SELECT DISTINCT coalesce(dc_bk,'∅') FROM datamart.delivery_daily ORDER BY 1",
+        "refresh": 1,
+        "multi": true,
+        "includeAll": true,
+        "skipUrlSync": false,
+        "current": {
+          "value": [
+            "$__all"
+          ],
+          "text": [
+            "All"
+          ],
+          "selected": true
+        }
+      },
+      {
+        "type": "query",
+        "name": "pharmacy_bk",
+        "label": "Аптека",
+        "datasource": {
+          "type": "postgres",
+          "uid": "gp03"
+        },
+        "query": "SELECT DISTINCT coalesce(pharmacy_bk,'∅') FROM datamart.delivery_daily ORDER BY 1",
+        "definition": "SELECT DISTINCT coalesce(pharmacy_bk,'∅') FROM datamart.delivery_daily ORDER BY 1",
+        "refresh": 1,
+        "multi": true,
+        "includeAll": true,
+        "skipUrlSync": false,
+        "current": {
+          "value": [
+            "$__all"
+          ],
+          "text": [
+            "All"
+          ],
+          "selected": true
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Последнее обновление",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "gp03"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT business_date::text AS \"Бизнес-дата\" FROM datamart.refresh_log WHERE status='success' AND dag_id='dm_delivery_partition' ORDER BY finished_at DESC LIMIT 1",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "gp03"
+          }
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Итоги",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "gp03"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 18,
+        "h": 4
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT sum(movement_count) \"Движения\",sum(delivered_qty) \"Упаковки\",sum(delivery_minutes_sum)/nullif(sum(timed_movement_count),0)/60.0 \"Часы\",100.0*sum(late_movement_count)/nullif(sum(timed_movement_count),0) \"Свыше 48 ч, %\"  FROM datamart.delivery_daily WHERE delivery_date >= (to_timestamp(${__from}/1000.0) AT TIME ZONE 'Europe/Moscow')::date AND delivery_date < (to_timestamp(${__to}/1000.0) AT TIME ZONE 'Europe/Moscow')::date + 1 AND (coalesce(dc_bk,'∅') = ANY(ARRAY[${dc_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${dc_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${dc_bk:sqlstring}]::text[])) AND (coalesce(pharmacy_bk,'∅') = ANY(ARRAY[${pharmacy_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${pharmacy_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${pharmacy_bk:sqlstring}]::text[])) HAVING count(*)>0",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "gp03"
+          }
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "Движения по дням и РЦ",
+      "type": "barchart",
+      "datasource": {
+        "type": "postgres",
+        "uid": "gp03"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT delivery_date::text \"Дата\",dc_bk,sum(movement_count) \"Движения\"  FROM datamart.delivery_daily WHERE delivery_date >= (to_timestamp(${__from}/1000.0) AT TIME ZONE 'Europe/Moscow')::date AND delivery_date < (to_timestamp(${__to}/1000.0) AT TIME ZONE 'Europe/Moscow')::date + 1 AND (coalesce(dc_bk,'∅') = ANY(ARRAY[${dc_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${dc_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${dc_bk:sqlstring}]::text[])) AND (coalesce(pharmacy_bk,'∅') = ANY(ARRAY[${pharmacy_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${pharmacy_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${pharmacy_bk:sqlstring}]::text[])) GROUP BY 1,2 ORDER BY 1,2",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "gp03"
+          }
+        }
+      ],
+      "options": {
+        "orientation": "vertical",
+        "stacking": "normal",
+        "showValue": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": []
+      },
+      "transformations": [
+        {
+          "id": "groupingToMatrix",
+          "options": {
+            "rowField": "Дата",
+            "columnField": "dc_bk",
+            "valueField": "Движения",
+            "emptyValue": "zero"
+          }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Время по РЦ, ч",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "gp03"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT delivery_date::timestamp AT TIME ZONE 'Europe/Moscow' AS \"time\",dc_bk AS metric,sum(delivery_minutes_sum)/nullif(sum(timed_movement_count),0)/60.0 AS value  FROM datamart.delivery_daily WHERE delivery_date >= (to_timestamp(${__from}/1000.0) AT TIME ZONE 'Europe/Moscow')::date AND delivery_date < (to_timestamp(${__to}/1000.0) AT TIME ZONE 'Europe/Moscow')::date + 1 AND (coalesce(dc_bk,'∅') = ANY(ARRAY[${dc_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${dc_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${dc_bk:sqlstring}]::text[])) AND (coalesce(pharmacy_bk,'∅') = ANY(ARRAY[${pharmacy_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${pharmacy_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${pharmacy_bk:sqlstring}]::text[])) GROUP BY 1,2 ORDER BY 1,2",
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "gp03"
+          }
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Нарушения SLA по РЦ, %",
+      "type": "barchart",
+      "datasource": {
+        "type": "postgres",
+        "uid": "gp03"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT dc_bk \"РЦ\",100.0*sum(late_movement_count)/nullif(sum(timed_movement_count),0) \"Свыше 48 ч, %\"  FROM datamart.delivery_daily WHERE delivery_date >= (to_timestamp(${__from}/1000.0) AT TIME ZONE 'Europe/Moscow')::date AND delivery_date < (to_timestamp(${__to}/1000.0) AT TIME ZONE 'Europe/Moscow')::date + 1 AND (coalesce(dc_bk,'∅') = ANY(ARRAY[${dc_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${dc_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${dc_bk:sqlstring}]::text[])) AND (coalesce(pharmacy_bk,'∅') = ANY(ARRAY[${pharmacy_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${pharmacy_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${pharmacy_bk:sqlstring}]::text[])) GROUP BY 1 ORDER BY 1",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "gp03"
+          }
+        }
+      ],
+      "options": {
+        "orientation": "vertical",
+        "stacking": "none",
+        "showValue": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Медленные маршруты · n = измерено",
+      "type": "barchart",
+      "datasource": {
+        "type": "postgres",
+        "uid": "gp03"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT dc_bk||' → '||pharmacy_bk||' · n='||sum(timed_movement_count)::text \"Маршрут\",sum(delivery_minutes_sum)/nullif(sum(timed_movement_count),0)/60.0 \"Часы\"  FROM datamart.delivery_daily WHERE delivery_date >= (to_timestamp(${__from}/1000.0) AT TIME ZONE 'Europe/Moscow')::date AND delivery_date < (to_timestamp(${__to}/1000.0) AT TIME ZONE 'Europe/Moscow')::date + 1 AND (coalesce(dc_bk,'∅') = ANY(ARRAY[${dc_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${dc_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${dc_bk:sqlstring}]::text[])) AND (coalesce(pharmacy_bk,'∅') = ANY(ARRAY[${pharmacy_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${pharmacy_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${pharmacy_bk:sqlstring}]::text[])) GROUP BY dc_bk,pharmacy_bk HAVING sum(timed_movement_count)>0 ORDER BY 2 DESC,dc_bk,pharmacy_bk LIMIT 5",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "gp03"
+          }
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "stacking": "none",
+        "showValue": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "title": "Полнота измерений, движений",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "gp03"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT dc_bk \"РЦ\",sum(movement_count) \"Всего\",sum(timed_movement_count) \"Известно\",sum(movement_count-timed_movement_count) \"Неизвестно\"  FROM datamart.delivery_daily WHERE delivery_date >= (to_timestamp(${__from}/1000.0) AT TIME ZONE 'Europe/Moscow')::date AND delivery_date < (to_timestamp(${__to}/1000.0) AT TIME ZONE 'Europe/Moscow')::date + 1 AND (coalesce(dc_bk,'∅') = ANY(ARRAY[${dc_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${dc_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${dc_bk:sqlstring}]::text[])) AND (coalesce(pharmacy_bk,'∅') = ANY(ARRAY[${pharmacy_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${pharmacy_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${pharmacy_bk:sqlstring}]::text[])) GROUP BY 1 ORDER BY 1",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "gp03"
+          }
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": []
+      }
+    }
+  ],
+  "refresh": "",
+  "editable": false
+}

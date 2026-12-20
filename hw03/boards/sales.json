@@ -1,0 +1,371 @@
+{
+  "uid": "hw03-sales",
+  "title": "108 · Продажи и возвраты",
+  "timezone": "Europe/Moscow",
+  "schemaVersion": 40,
+  "version": 1,
+  "time": {
+    "from": "now-1y/d",
+    "to": "now/d"
+  },
+  "timepicker": {
+    "hidden": false
+  },
+  "templating": {
+    "list": [
+      {
+        "type": "query",
+        "name": "currency",
+        "label": "Валюта",
+        "datasource": {
+          "type": "postgres",
+          "uid": "gp03"
+        },
+        "query": "SELECT DISTINCT coalesce(currency,'∅') FROM datamart.pharmacy_sales_daily ORDER BY 1",
+        "definition": "SELECT DISTINCT coalesce(currency,'∅') FROM datamart.pharmacy_sales_daily ORDER BY 1",
+        "refresh": 1,
+        "multi": false,
+        "includeAll": false,
+        "skipUrlSync": true,
+        "current": {
+          "value": "RUB",
+          "text": "RUB",
+          "selected": true
+        }
+      },
+      {
+        "type": "query",
+        "name": "region",
+        "label": "Регион",
+        "datasource": {
+          "type": "postgres",
+          "uid": "gp03"
+        },
+        "query": "SELECT DISTINCT coalesce(region,'∅') FROM datamart.pharmacy_sales_daily ORDER BY 1",
+        "definition": "SELECT DISTINCT coalesce(region,'∅') FROM datamart.pharmacy_sales_daily ORDER BY 1",
+        "refresh": 1,
+        "multi": true,
+        "includeAll": true,
+        "skipUrlSync": false,
+        "current": {
+          "value": [
+            "$__all"
+          ],
+          "text": [
+            "All"
+          ],
+          "selected": true
+        }
+      },
+      {
+        "type": "query",
+        "name": "city",
+        "label": "Город",
+        "datasource": {
+          "type": "postgres",
+          "uid": "gp03"
+        },
+        "query": "SELECT DISTINCT coalesce(city,'∅') FROM datamart.pharmacy_sales_daily ORDER BY 1",
+        "definition": "SELECT DISTINCT coalesce(city,'∅') FROM datamart.pharmacy_sales_daily ORDER BY 1",
+        "refresh": 1,
+        "multi": true,
+        "includeAll": true,
+        "skipUrlSync": false,
+        "current": {
+          "value": [
+            "$__all"
+          ],
+          "text": [
+            "All"
+          ],
+          "selected": true
+        }
+      },
+      {
+        "type": "query",
+        "name": "pharmacy_bk",
+        "label": "Аптека",
+        "datasource": {
+          "type": "postgres",
+          "uid": "gp03"
+        },
+        "query": "SELECT DISTINCT coalesce(pharmacy_bk,'∅') FROM datamart.pharmacy_sales_daily ORDER BY 1",
+        "definition": "SELECT DISTINCT coalesce(pharmacy_bk,'∅') FROM datamart.pharmacy_sales_daily ORDER BY 1",
+        "refresh": 1,
+        "multi": true,
+        "includeAll": true,
+        "skipUrlSync": false,
+        "current": {
+          "value": [
+            "$__all"
+          ],
+          "text": [
+            "All"
+          ],
+          "selected": true
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Последнее обновление",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "gp03"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT business_date::text AS \"Бизнес-дата\" FROM datamart.refresh_log WHERE status='success' AND dag_id='dm_pharmacy_sales_incremental' ORDER BY finished_at DESC LIMIT 1",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "gp03"
+          }
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Итоги · $currency",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "gp03"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 18,
+        "h": 4
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT sum(gross_sales_amount) \"Продажи\",sum(refund_amount) \"Возвраты\",sum(net_sales_amount) \"Нетто\",sum(sale_receipt_count) \"Чеки продаж\",sum(gross_sales_amount)/nullif(sum(sale_receipt_count),0) \"Средний чек\"  FROM datamart.pharmacy_sales_daily WHERE sales_date >= (to_timestamp(${__from}/1000.0) AT TIME ZONE 'Europe/Moscow')::date AND sales_date < (to_timestamp(${__to}/1000.0) AT TIME ZONE 'Europe/Moscow')::date + 1 AND currency = ${currency:sqlstring} AND (coalesce(region,'∅') = ANY(ARRAY[${region:sqlstring}]::text[]) OR cardinality(ARRAY[${region:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${region:sqlstring}]::text[])) AND (coalesce(city,'∅') = ANY(ARRAY[${city:sqlstring}]::text[]) OR cardinality(ARRAY[${city:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${city:sqlstring}]::text[])) AND (coalesce(pharmacy_bk,'∅') = ANY(ARRAY[${pharmacy_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${pharmacy_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${pharmacy_bk:sqlstring}]::text[])) HAVING count(*)>0",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "gp03"
+          }
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "Денежные потоки · $currency",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "gp03"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT sales_date::timestamp AT TIME ZONE 'Europe/Moscow' AS \"time\",sum(gross_sales_amount) \"Продажи\",sum(refund_amount) \"Возвраты\"  FROM datamart.pharmacy_sales_daily WHERE sales_date >= (to_timestamp(${__from}/1000.0) AT TIME ZONE 'Europe/Moscow')::date AND sales_date < (to_timestamp(${__to}/1000.0) AT TIME ZONE 'Europe/Moscow')::date + 1 AND currency = ${currency:sqlstring} AND (coalesce(region,'∅') = ANY(ARRAY[${region:sqlstring}]::text[]) OR cardinality(ARRAY[${region:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${region:sqlstring}]::text[])) AND (coalesce(city,'∅') = ANY(ARRAY[${city:sqlstring}]::text[]) OR cardinality(ARRAY[${city:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${city:sqlstring}]::text[])) AND (coalesce(pharmacy_bk,'∅') = ANY(ARRAY[${pharmacy_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${pharmacy_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${pharmacy_bk:sqlstring}]::text[])) GROUP BY 1 ORDER BY 1",
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "gp03"
+          }
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "Топ-10 аптек · $currency",
+      "type": "barchart",
+      "datasource": {
+        "type": "postgres",
+        "uid": "gp03"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT pharmacy_bk||' · '||pharmacy_name \"Аптека\" ,sum(net_sales_amount) \"Нетто\"  FROM datamart.pharmacy_sales_daily WHERE sales_date >= (to_timestamp(${__from}/1000.0) AT TIME ZONE 'Europe/Moscow')::date AND sales_date < (to_timestamp(${__to}/1000.0) AT TIME ZONE 'Europe/Moscow')::date + 1 AND currency = ${currency:sqlstring} AND (coalesce(region,'∅') = ANY(ARRAY[${region:sqlstring}]::text[]) OR cardinality(ARRAY[${region:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${region:sqlstring}]::text[])) AND (coalesce(city,'∅') = ANY(ARRAY[${city:sqlstring}]::text[]) OR cardinality(ARRAY[${city:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${city:sqlstring}]::text[])) AND (coalesce(pharmacy_bk,'∅') = ANY(ARRAY[${pharmacy_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${pharmacy_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${pharmacy_bk:sqlstring}]::text[])) GROUP BY pharmacy_bk,pharmacy_name ORDER BY 2 DESC,pharmacy_bk LIMIT 10",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "gp03"
+          }
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "stacking": "none",
+        "showValue": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Возвраты к продажам, % · $currency",
+      "type": "barchart",
+      "datasource": {
+        "type": "postgres",
+        "uid": "gp03"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT pharmacy_bk||' · '||pharmacy_name \"Аптека\" ,100.0*sum(refund_amount)/nullif(sum(gross_sales_amount),0) \"Доля, %\"  FROM datamart.pharmacy_sales_daily WHERE sales_date >= (to_timestamp(${__from}/1000.0) AT TIME ZONE 'Europe/Moscow')::date AND sales_date < (to_timestamp(${__to}/1000.0) AT TIME ZONE 'Europe/Moscow')::date + 1 AND currency = ${currency:sqlstring} AND (coalesce(region,'∅') = ANY(ARRAY[${region:sqlstring}]::text[]) OR cardinality(ARRAY[${region:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${region:sqlstring}]::text[])) AND (coalesce(city,'∅') = ANY(ARRAY[${city:sqlstring}]::text[]) OR cardinality(ARRAY[${city:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${city:sqlstring}]::text[])) AND (coalesce(pharmacy_bk,'∅') = ANY(ARRAY[${pharmacy_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${pharmacy_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${pharmacy_bk:sqlstring}]::text[])) GROUP BY 1 ORDER BY 1",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "gp03"
+          }
+        }
+      ],
+      "options": {
+        "orientation": "vertical",
+        "stacking": "none",
+        "showValue": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Нетто по рецептурности · $currency",
+      "type": "barchart",
+      "datasource": {
+        "type": "postgres",
+        "uid": "gp03"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT sales_date::text \"Дата\",sum(rx_net_sales_amount) \"Rx\",sum(net_sales_amount-rx_net_sales_amount) \"Остальные\"  FROM datamart.pharmacy_sales_daily WHERE sales_date >= (to_timestamp(${__from}/1000.0) AT TIME ZONE 'Europe/Moscow')::date AND sales_date < (to_timestamp(${__to}/1000.0) AT TIME ZONE 'Europe/Moscow')::date + 1 AND currency = ${currency:sqlstring} AND (coalesce(region,'∅') = ANY(ARRAY[${region:sqlstring}]::text[]) OR cardinality(ARRAY[${region:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${region:sqlstring}]::text[])) AND (coalesce(city,'∅') = ANY(ARRAY[${city:sqlstring}]::text[]) OR cardinality(ARRAY[${city:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${city:sqlstring}]::text[])) AND (coalesce(pharmacy_bk,'∅') = ANY(ARRAY[${pharmacy_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${pharmacy_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${pharmacy_bk:sqlstring}]::text[])) GROUP BY 1 ORDER BY 1",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "gp03"
+          }
+        }
+      ],
+      "options": {
+        "orientation": "vertical",
+        "stacking": "none",
+        "showValue": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "title": "Сравнение аптек · $currency",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "gp03"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT pharmacy_bk||' · '||pharmacy_name \"Аптека\" ,sum(gross_sales_amount) \"Продажи\",sum(refund_amount) \"Возвраты\",sum(net_sales_amount) \"Нетто\",sum(sale_receipt_count) \"Чеки продаж\",sum(gross_sales_amount)/nullif(sum(sale_receipt_count),0) \"Средний чек\"  FROM datamart.pharmacy_sales_daily WHERE sales_date >= (to_timestamp(${__from}/1000.0) AT TIME ZONE 'Europe/Moscow')::date AND sales_date < (to_timestamp(${__to}/1000.0) AT TIME ZONE 'Europe/Moscow')::date + 1 AND currency = ${currency:sqlstring} AND (coalesce(region,'∅') = ANY(ARRAY[${region:sqlstring}]::text[]) OR cardinality(ARRAY[${region:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${region:sqlstring}]::text[])) AND (coalesce(city,'∅') = ANY(ARRAY[${city:sqlstring}]::text[]) OR cardinality(ARRAY[${city:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${city:sqlstring}]::text[])) AND (coalesce(pharmacy_bk,'∅') = ANY(ARRAY[${pharmacy_bk:sqlstring}]::text[]) OR cardinality(ARRAY[${pharmacy_bk:sqlstring}]::text[])=0 OR '' = ANY(ARRAY[${pharmacy_bk:sqlstring}]::text[])) GROUP BY 1 ORDER BY 4 DESC,1",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "gp03"
+          }
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": []
+      }
+    }
+  ],
+  "refresh": "",
+  "editable": false
+}

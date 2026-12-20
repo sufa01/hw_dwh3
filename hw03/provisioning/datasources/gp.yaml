@@ -1,0 +1,10 @@
+apiVersion: 1
+datasources:
+  - name: Greenplum DDS
+    uid: gp03
+    type: postgres
+    url: greenplum:5432
+    user: bi_hw03
+    secureJsonData: {password: bi_local03}
+    jsonData: {database: demo, sslmode: disable, postgresVersion: 1200, timescaledb: false}
+    editable: false

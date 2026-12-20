@@ -1,0 +1,54 @@
+version: 1
+team:
+  github_logins:
+  - liliotto8-byte
+  - sufa01
+  solo: false
+sources:
+  crm: HW02_CRM_DSN
+  catalog: HW02_CATALOG_DSN
+  pos: HW02_POS_DSN
+  wms: HW02_WMS_DSN
+target:
+  engine: greenplum
+  dsn_env: HW02_DWH_DSN
+kafka:
+  bootstrap_servers: localhost:9092
+  topics:
+    crm.app.customer:
+      service: crm
+      table: app.customer
+    catalog.app.sku:
+      service: catalog
+      table: app.sku
+    catalog.app.price:
+      service: catalog
+      table: app.price
+    pos.app.receipt:
+      service: pos
+      table: app.receipt
+    pos.app.receipt_line:
+      service: pos
+      table: app.receipt_line
+    pos.app.payment:
+      service: pos
+      table: app.payment
+    pos.app.batch_snapshot:
+      service: pos
+      table: app.batch_snapshot
+    wms.app.batch:
+      service: wms
+      table: app.batch
+    wms.app.purchase_line:
+      service: wms
+      table: app.purchase_line
+    wms.app.movement:
+      service: wms
+      table: app.movement
+commands:
+  fixture:
+  - python3
+  - scripts/check_fixture.py
+  load:
+  - python3
+  - hw02_role2/load_dds.py
